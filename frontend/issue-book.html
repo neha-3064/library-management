@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Issue Book | Library Management System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <h1>📚 Library Management System</h1>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="books.html">View Books</a>
+      <a href="add-book.html">Add Book</a>
+      <a href="issue-book.html" class="active">Issue Book</a>
+      <a href="return-book.html">Return Book</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 class="page-title">Issue Book</h2>
+    <div id="alertBox" class="alert"></div>
+
+    <form id="issueForm" class="form-card">
+      <div class="form-group">
+        <label for="studentName">Student Name</label>
+        <input type="text" id="studentName" required placeholder="e.g. Prasanna" />
+      </div>
+      <div class="form-group">
+        <label for="studentId">Student ID</label>
+        <input type="text" id="studentId" required placeholder="e.g. 23CS101" />
+      </div>
+      <div class="form-group">
+        <label for="bookSelect">Book</label>
+        <select id="bookSelect" required>
+          <option value="">Loading books...</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="issueDate">Issue Date</label>
+        <input type="date" id="issueDate" required />
+      </div>
+      <button type="submit" class="btn btn-primary">Issue Book</button>
+    </form>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    const bookSelect = document.getElementById("bookSelect");
+    const issueForm = document.getElementById("issueForm");
+    document.getElementById("issueDate").value = todayISO();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const preselectedBookId = urlParams.get("bookId");
+
+    async function loadBookOptions() {
+      try {
+        const books = await apiRequest("/books");
+        const available = books.filter((b) => b.available > 0);
+
+        if (!available.length) {
+          bookSelect.innerHTML = `<option value="">No books available</option>`;
+          return;
+        }
+
+        bookSelect.innerHTML = available
+          .map(
+            (b) =>
+              `<option value="${b._id}">${escapeHtml(b.title)} (${b.available} available)</option>`
+          )
+          .join("");
+
+        if (preselectedBookId) {
+          bookSelect.value = preselectedBookId;
+        }
+      } catch (err) {
+        bookSelect.innerHTML = `<option value="">Failed to load books</option>`;
+        showAlert("alertBox", err.message, "error");
+      }
+    }
+
+    issueForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const payload = {
+        studentName: document.getElementById("studentName").value.trim(),
+        studentId: document.getElementById("studentId").value.trim(),
+        bookId: bookSelect.value,
+        issueDate: document.getElementById("issueDate").value,
+      };
+
+      if (!payload.bookId) {
+        showAlert("alertBox", "Please select a book.", "error");
+        return;
+      }
+
+      try {
+        await apiRequest("/issue", { method: "POST", body: payload });
+        showAlert("alertBox", "Book issued successfully!", "success");
+        issueForm.reset();
+        document.getElementById("issueDate").value = todayISO();
+        loadBookOptions();
+      } catch (err) {
+        showAlert("alertBox", err.message, "error");
+      }
+    });
+
+    loadBookOptions();
+  </script>
+</body>
+</html>

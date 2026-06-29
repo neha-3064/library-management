@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard | Library Management System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <h1>📚 Library Management System</h1>
+    <div class="nav-links">
+      <a href="dashboard.html" class="active">Dashboard</a>
+      <a href="books.html">View Books</a>
+      <a href="add-book.html">Add Book</a>
+      <a href="issue-book.html">Issue Book</a>
+      <a href="return-book.html">Return Book</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 class="page-title">Dashboard Overview</h2>
+    <div id="alertBox" class="alert"></div>
+
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card">
+        <div class="label">Total Books</div>
+        <div class="value" id="totalBooks">-</div>
+      </div>
+      <div class="stat-card available">
+        <div class="label">Available Books</div>
+        <div class="value" id="availableBooks">-</div>
+      </div>
+      <div class="stat-card issued">
+        <div class="label">Issued Books</div>
+        <div class="value" id="issuedBooks">-</div>
+      </div>
+      <div class="stat-card returned">
+        <div class="label">Returned Today</div>
+        <div class="value" id="returnedToday">-</div>
+      </div>
+      <div class="stat-card students">
+        <div class="label">Total Students</div>
+        <div class="value" id="totalStudents">-</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    async function loadDashboard() {
+      try {
+        const stats = await apiRequest("/dashboard");
+        document.getElementById("totalBooks").textContent = stats.totalBooks;
+        document.getElementById("availableBooks").textContent = stats.availableBooks;
+        document.getElementById("issuedBooks").textContent = stats.issuedBooks;
+        document.getElementById("returnedToday").textContent = stats.returnedToday;
+        document.getElementById("totalStudents").textContent = stats.totalStudents;
+      } catch (err) {
+        showAlert("alertBox", "Failed to load dashboard: " + err.message, "error");
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

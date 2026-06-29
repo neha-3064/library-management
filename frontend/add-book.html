@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Add Book | Library Management System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <h1>📚 Library Management System</h1>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="books.html">View Books</a>
+      <a href="add-book.html" class="active">Add Book</a>
+      <a href="issue-book.html">Issue Book</a>
+      <a href="return-book.html">Return Book</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 class="page-title">Add New Book</h2>
+    <div id="alertBox" class="alert"></div>
+
+    <form id="addBookForm" class="form-card">
+      <div class="form-group">
+        <label for="title">Book Title</label>
+        <input type="text" id="title" required placeholder="e.g. Java Programming" />
+      </div>
+      <div class="form-group">
+        <label for="author">Author Name</label>
+        <input type="text" id="author" required placeholder="e.g. Herbert Schildt" />
+      </div>
+      <div class="form-group">
+        <label for="category">Category</label>
+        <input type="text" id="category" required placeholder="e.g. Programming" />
+      </div>
+      <div class="form-group">
+        <label for="isbn">ISBN Number</label>
+        <input type="text" id="isbn" required placeholder="e.g. 978125900000" />
+      </div>
+      <div class="form-group">
+        <label for="year">Publication Year</label>
+        <input type="number" id="year" required min="1000" max="2100" placeholder="e.g. 2023" />
+      </div>
+      <div class="form-group">
+        <label for="quantity">Quantity</label>
+        <input type="number" id="quantity" required min="1" placeholder="e.g. 15" />
+      </div>
+      <button type="submit" class="btn btn-primary">Submit</button>
+    </form>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    const form = document.getElementById("addBookForm");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const payload = {
+        title: document.getElementById("title").value.trim(),
+        author: document.getElementById("author").value.trim(),
+        category: document.getElementById("category").value.trim(),
+        isbn: document.getElementById("isbn").value.trim(),
+        year: Number(document.getElementById("year").value),
+        quantity: Number(document.getElementById("quantity").value),
+      };
+
+      if (!payload.title || !payload.author || !payload.category || !payload.isbn) {
+        showAlert("alertBox", "Please fill in all fields.", "error");
+        return;
+      }
+
+      try {
+        await apiRequest("/books", { method: "POST", body: payload });
+        showAlert("alertBox", "Book added successfully!", "success");
+        form.reset();
+      } catch (err) {
+        showAlert("alertBox", err.message, "error");
+      }
+    });
+  </script>
+</body>
+</html>

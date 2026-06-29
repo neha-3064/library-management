@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Return Book | Library Management System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <h1>📚 Library Management System</h1>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="books.html">View Books</a>
+      <a href="add-book.html">Add Book</a>
+      <a href="issue-book.html">Issue Book</a>
+      <a href="return-book.html" class="active">Return Book</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 class="page-title">Issued Books</h2>
+    <div id="alertBox" class="alert"></div>
+
+    <div id="issueTableWrapper">
+      <p class="empty-state">Loading...</p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    const wrapper = document.getElementById("issueTableWrapper");
+
+    function renderTable(issues) {
+      if (!issues.length) {
+        wrapper.innerHTML = `<p class="empty-state">No books are currently issued.</p>`;
+        return;
+      }
+
+      const rows = issues
+        .map(
+          (issue) => `
+            <tr>
+              <td>${escapeHtml(issue.studentName)}</td>
+              <td>${escapeHtml(issue.studentId)}</td>
+              <td>${escapeHtml(issue.bookTitle)}</td>
+              <td>${formatDate(issue.issueDate)}</td>
+              <td><span class="badge ${issue.status === "Issued" ? "status-issued" : "status-returned"}">${issue.status}</span></td>
+              <td>
+                ${
+                  issue.status === "Issued"
+                    ? `<button class="btn btn-success btn-sm" data-action="return" data-id="${issue._id}">Return Book</button>`
+                    : `<span style="color:#94a3b8;font-size:13px;">Returned ${formatDate(issue.returnDate)}</span>`
+                }
+              </td>
+            </tr>
+          `
+        )
+        .join("");
+
+      wrapper.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Student ID</th>
+              <th>Book</th>
+              <th>Issue Date</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    async function loadIssues() {
+      try {
+        const issues = await apiRequest("/issue");
+        renderTable(issues);
+      } catch (err) {
+        wrapper.innerHTML = `<p class="empty-state">Failed to load issued books.</p>`;
+        showAlert("alertBox", err.message, "error");
+      }
+    }
+
+    wrapper.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action='return']");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      btn.disabled = true;
+      btn.textContent = "Returning...";
+
+      try {
+        await apiRequest(`/return/${id}`, { method: "PUT" });
+        showAlert("alertBox", "Book returned successfully!", "success");
+        loadIssues();
+      } catch (err) {
+        showAlert("alertBox", err.message, "error");
+        btn.disabled = false;
+        btn.textContent = "Return Book";
+      }
+    });
+
+    loadIssues();
+  </script>
+</body>
+</html>

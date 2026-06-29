@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>View Books | Library Management System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <h1>📚 Library Management System</h1>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="books.html" class="active">View Books</a>
+      <a href="add-book.html">Add Book</a>
+      <a href="issue-book.html">Issue Book</a>
+      <a href="return-book.html">Return Book</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 class="page-title">All Books</h2>
+    <div id="alertBox" class="alert"></div>
+
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Search by title, author, or category..." />
+      <button class="btn btn-outline" id="clearSearchBtn">Clear</button>
+    </div>
+
+    <div id="bookGrid" class="book-grid">
+      <p class="empty-state">Loading books...</p>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal-box">
+      <h3>Edit Book</h3>
+      <form id="editForm">
+        <input type="hidden" id="editId" />
+        <div class="form-group">
+          <label for="editTitle">Book Title</label>
+          <input type="text" id="editTitle" required />
+        </div>
+        <div class="form-group">
+          <label for="editAuthor">Author</label>
+          <input type="text" id="editAuthor" required />
+        </div>
+        <div class="form-group">
+          <label for="editCategory">Category</label>
+          <input type="text" id="editCategory" required />
+        </div>
+        <div class="form-group">
+          <label for="editQuantity">Quantity</label>
+          <input type="number" id="editQuantity" min="0" required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="cancelEditBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal-box">
+      <h3>Delete Book</h3>
+      <p id="deleteMessage">Are you sure you want to delete this book? This action cannot be undone.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="cancelDeleteBtn">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script>
+    const bookGrid = document.getElementById("bookGrid");
+    const searchInput = document.getElementById("searchInput");
+    let pendingDeleteId = null;
+
+    function renderBooks(books) {
+      if (!books.length) {
+        bookGrid.innerHTML = `<p class="empty-state">No books found.</p>`;
+        return;
+      }
+
+      bookGrid.innerHTML = books
+        .map((book) => {
+          const isAvailable = book.available > 0;
+          return `
+            <div class="book-card">
+              <h3>${escapeHtml(book.title)}</h3>
+              <p>Author: ${escapeHtml(book.author)}</p>
+              <p>Category: ${escapeHtml(book.category)}</p>
+              <p>ISBN: ${escapeHtml(book.isbn)} &middot; Year: ${escapeHtml(book.year)}</p>
+              <span class="badge ${isAvailable ? "available" : "unavailable"}">
+                ${book.available} / ${book.quantity} available
+              </span>
+              <div class="card-actions">
+                <a class="btn btn-success btn-sm" href="issue-book.html?bookId=${book._id}" ${!isAvailable ? 'style="opacity:0.5;pointer-events:none;"' : ""}>Issue</a>
+                <button class="btn btn-outline btn-sm" data-action="edit" data-id="${book._id}">Edit</button>
+                <button class="btn btn-danger btn-sm" data-action="delete" data-id="${book._id}">Delete</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    async function loadBooks(search = "") {
+      bookGrid.innerHTML = `<p class="empty-state">Loading books...</p>`;
+      try {
+        const url = search ? `/books?search=${encodeURIComponent(search)}` : "/books";
+        const books = await apiRequest(url);
+        renderBooks(books);
+      } catch (err) {
+        bookGrid.innerHTML = `<p class="empty-state">Failed to load books.</p>`;
+        showAlert("alertBox", err.message, "error");
+      }
+    }
+
+    // Search with simple debounce
+    let searchTimer;
+    searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => loadBooks(searchInput.value.trim()), 300);
+    });
+
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      searchInput.value = "";
+      loadBooks();
+    });
+
+    // Edit modal
+    const editModal = document.getElementById("editModal");
+    const editForm = document.getElementById("editForm");
+
+    bookGrid.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+
+      if (btn.dataset.action === "edit") {
+        try {
+          const book = await apiRequest(`/books/${id}`);
+          document.getElementById("editId").value = book._id;
+          document.getElementById("editTitle").value = book.title;
+          document.getElementById("editAuthor").value = book.author;
+          document.getElementById("editCategory").value = book.category;
+          document.getElementById("editQuantity").value = book.quantity;
+          editModal.classList.add("show");
+        } catch (err) {
+          showAlert("alertBox", err.message, "error");
+        }
+      }
+
+      if (btn.dataset.action === "delete") {
+        pendingDeleteId = id;
+        document.getElementById("deleteModal").classList.add("show");
+      }
+    });
+
+    document.getElementById("cancelEditBtn").addEventListener("click", () => {
+      editModal.classList.remove("show");
+    });
+
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("editId").value;
+      const payload = {
+        title: document.getElementById("editTitle").value.trim(),
+        author: document.getElementById("editAuthor").value.trim(),
+        category: document.getElementById("editCategory").value.trim(),
+        quantity: Number(document.getElementById("editQuantity").value),
+      };
+
+      try {
+        await apiRequest(`/books/${id}`, { method: "PUT", body: payload });
+        editModal.classList.remove("show");
+        showAlert("alertBox", "Book updated successfully!", "success");
+        loadBooks(searchInput.value.trim());
+      } catch (err) {
+        showAlert("alertBox", err.message, "error");
+      }
+    });
+
+    // Delete modal
+    const deleteModal = document.getElementById("deleteModal");
+
+    document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
+      pendingDeleteId = null;
+      deleteModal.classList.remove("show");
+    });
+
+    document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
+      if (!pendingDeleteId) return;
+      try {
+        await apiRequest(`/books/${pendingDeleteId}`, { method: "DELETE" });
+        showAlert("alertBox", "Book deleted successfully!", "success");
+        loadBooks(searchInput.value.trim());
+      } catch (err) {
+        showAlert("alertBox", err.message, "error");
+      } finally {
+        pendingDeleteId = null;
+        deleteModal.classList.remove("show");
+      }
+    });
+
+    loadBooks();
+  </script>
+</body>
+</html>
